@@ -1,0 +1,30 @@
+{
+  "display": {
+    "smartEnabled": true,
+    "smartSize": "1920x1080",
+    "smartFps": 60,
+    "smartCrop": false,
+    "smartAnimate": true,
+    "transition": "slide",
+    "smartDuration": 250,
+    "smartDelay": 0,
+    "smartCursor": true
+  },
+  "effects": {
+    "blur": 0,
+    "style": "gaussian",
+    "pixelate": 0
+  },
+  "audio": {
+    "enabled": true,
+    "output": "default",
+    "volume": 100,
+    "delayMs": 0
+  },
+  "onStart": [
+    "# notify-send 'SmartDisplay is live'",
+    "# smartdisplay blur 40 gaussian",
+    "# smartdisplay pixelate 25",
+    "# sleep 5 && smartdisplay clear"
+  ]
+}

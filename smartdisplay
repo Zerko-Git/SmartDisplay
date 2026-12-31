@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Control the Smart Display monitor selection."""
+import fcntl
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+
+def query(name):
+    return json.loads(subprocess.check_output(["hyprctl", "-j", name], timeout=3))
+
+
+def under_pointer():
+    monitors = query("monitors")
+    point = query("cursorpos")
+    for m in monitors:
+        if m.get("disabled"):
+            continue
+        width, height = m["width"], m["height"]
+        if m["transform"] % 2:
+            width, height = height, width
+        if (0 <= point["x"] - m["x"] < width / m["scale"]
+                and 0 <= point["y"] - m["y"] < height / m["scale"]):
+            return m["name"]
+    raise SystemExit("No monitor under the pointer")
+
+
+def control(action):
+    path = Path(os.environ["XDG_RUNTIME_DIR"]) / "smart-display.pin"
+    with path.with_suffix(".pin.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if action == "pin-status":
+            return path.read_text().strip() if path.exists() else "auto"
+        if action == "unpin" or path.exists():
+            path.unlink(missing_ok=True)
+            return "auto"
+        output = under_pointer()
+        with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as tmp:
+            tmp.write(output + "\n")
+        os.replace(tmp.name, path)
+        return output
+
+
+CONFIG = Path.home() / ".config/smartdisplay/config.json"
+UNIT = "smartdisplay-audio.service"
+SOURCE = "smart_display_audio"
+HELP = """smartdisplay blur 60            Blur the stream (0–100, 0 turns it off)
+smartdisplay blur 60 motion     Choose gaussian, motion, radial or box
+smartdisplay pixelate 30        Set pixelation (0–100)
+smartdisplay clear              Turn both effects off
+smartdisplay pin                Pin this monitor or release it
+smartdisplay unpin              Follow the pointer
+smartdisplay pin-status         Show the pinned monitor
+smartdisplay audio on|off       Show or remove Smart Display Audio
+smartdisplay audio 80           Set the audio volume (0–100)
+smartdisplay audio apply        Reload audio settings
+smartdisplay config             Show the settings file"""
+
+
+def percent(value):
+    if not str(value).isascii() or not str(value).isdigit() or not 0 <= int(value) <= 100:
+        raise ValueError("use a number from 0 to 100")
+    return int(value)
+
+
+def read_config():
+    data = json.loads(CONFIG.read_text()) if CONFIG.exists() else {}
+    if not isinstance(data, dict):
+        raise ValueError("expected a JSON object")
+    return data
+
+
+def write_config(data):
+    with tempfile.NamedTemporaryFile("w", dir=CONFIG.parent, delete=False) as tmp:
+        json.dump(data, tmp, indent=2, ensure_ascii=False)
+        tmp.write("\n")
+    os.replace(tmp.name, CONFIG)
+
+
+def update(args):
+    CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    with CONFIG.with_suffix(".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        data = read_config()
+        if args == ["_init"]:
+            data.setdefault("display", {}).pop("quality", None)
+            defaults = json.loads((Path(__file__).resolve().parent / "config.example.json").read_text())
+            for key, value in defaults.items():
+                if key == "onStart" and data.get(key) == []:
+                    data[key] = value
+                elif isinstance(value, dict):
+                    for name, default in value.items():
+                        data.setdefault(key, {}).setdefault(name, default)
+                else:
+                    data.setdefault(key, value)
+        elif args[0] == "audio" and len(args) == 2:
+            audio = data.setdefault("audio", {})
+            if args[1] in ("on", "off"):
+                audio["enabled"] = args[1] == "on"
+            elif args[1] != "apply":
+                audio["volume"] = percent(args[1])
+        else:
+            effects = data.setdefault("effects", {})
+            if args == ["clear"]:
+                effects.update(blur=0, pixelate=0)
+            elif args[0] == "blur" and len(args) in (2, 3):
+                if len(args) == 3:
+                    if args[2] not in ("gaussian", "motion", "radial", "box"):
+                        raise ValueError("choose gaussian, motion, radial or box")
+                    effects["style"] = args[2]
+                effects["blur"] = percent(args[1])
+            elif args[0] == "pixelate" and len(args) == 2:
+                effects["pixelate"] = percent(args[1])
+            else:
+                raise ValueError("try smartdisplay help")
+        if args != ["audio", "apply"]:
+            write_config(data)
+    if args[0] == "audio":
+        if args[1].isdigit() and audio.get("enabled", True):
+            subprocess.run(["pactl", "set-source-volume", SOURCE, f"{audio['volume']}%"], check=True)
+        elif not args[1].isdigit():
+            subprocess.run(["systemctl", "--user", "restart", UNIT], check=True)
+
+
+def audio_service(volume_only):
+    import time
+    audio = read_config().get("audio", {})
+    if not audio.get("enabled", True):
+        return
+    volume = percent(audio.get("volume", 100))
+    if volume_only:
+        for _ in range(50):
+            if subprocess.run(["pactl", "set-source-volume", SOURCE, f"{volume}%"],
+                              stderr=subprocess.DEVNULL).returncode == 0:
+                return
+            time.sleep(.1)
+        raise ValueError("audio source unavailable")
+    capture = {"stream.capture.sink": True}
+    output = audio.get("output", "default")
+    if output != "default":
+        sinks = subprocess.check_output(["pactl", "list", "short", "sinks"], text=True)
+        if output not in [line.split("\t")[1] for line in sinks.splitlines()]:
+            raise ValueError("unknown audio output")
+        capture.update({"target.object": output, "node.dont-fallback": True})
+    source = {"media.class": "Audio/Source", "node.name": SOURCE,
+              "node.description": "Smart Display Audio", "priority.session": 1}
+    delay = max(0, min(2000, int(audio.get("delayMs", 0)))) / 1000
+    os.execlp("pw-loopback", "pw-loopback", "-n", "smartdisplay", "-d", str(delay),
+              "-i", json.dumps(capture), "-o", json.dumps(source))
+
+
+def main(args):
+    if not args or args in (["help"], ["--help"], ["-h"]):
+        print(HELP)
+    elif args == ["config"]:
+        print(CONFIG)
+    elif len(args) == 1 and args[0] in ("pin", "unpin", "pin-status"):
+        print(control(args[0]))
+    elif args in (["_audio"], ["_volume"]):
+        audio_service(args == ["_volume"])
+    else:
+        update(args)
+        if sys.stdout.isatty() and args != ["_init"]:
+            sys.stdout.write("\r")
+
+
+if __name__ == "__main__":
+    import sys
+    try:
+        main(sys.argv[1:])
+    except (OSError, KeyError, TypeError, AttributeError, ValueError, subprocess.SubprocessError) as error:
+        sys.exit(f"smartdisplay: {error}")

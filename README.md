@@ -20,16 +20,24 @@ To update, run `git pull --ff-only && ./setup.sh` inside the project folder.
 
 | Command | Result |
 | --- | --- |
-| `smartdisplay help` | Show the short guide |
-| `smartdisplay blur 100` | Apply maximum blur |
-| `smartdisplay blur 40 radial` | Choose gaussian, motion, radial or box |
-| `smartdisplay blur 0` | Remove blur |
-| `smartdisplay pixelate 30` | Set pixelation from 0 to 100 |
-| `smartdisplay clear` | Remove both effects |
-| `smartdisplay config` | Print the settings path |
-| `smartdisplay pin` | Toggle pinning the monitor under the pointer |
-| `smartdisplay unpin` | Resume following the pointer |
-| `smartdisplay pin-status` | Print the pinned output name or `auto` |
+| `smartdisplay blur 50` | Set blur from 0 to 100 |
+| `smartdisplay blur 50 gaussian` | Set Gaussian blur from 0 to 100 |
+| `smartdisplay blur 50 motion` | Set motion blur from 0 to 100 |
+| `smartdisplay blur 50 radial` | Set radial blur from 0 to 100 |
+| `smartdisplay blur 50 box` | Set box blur from 0 to 100 |
+| `smartdisplay pixelate 50` | Set pixelation from 0 to 100 |
+| `smartdisplay clear` | Clear effects |
+| `smartdisplay pin` | Pin the monitor under the pointer or release it |
+| `smartdisplay unpin` | Follow the pointer again |
+| `smartdisplay pin-status` | Show the pinned monitor or auto |
+| `smartdisplay audio on` | Enable Smart Display Audio |
+| `smartdisplay audio off` | Disable Smart Display Audio |
+| `smartdisplay audio 50` | Set volume from 0 to 100 |
+| `smartdisplay audio apply` | Reload audio settings |
+| `smartdisplay config` | Show the config file path |
+| `smartdisplay -h` | Show this help |
+| `smartdisplay --help` | Show this help |
+| `smartdisplay help` | Show this help |
 
 No keys are bound by the installer. Selection is shared by streams in your session and resets when the runtime directory is cleared.
 

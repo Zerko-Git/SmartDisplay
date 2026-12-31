@@ -46,17 +46,24 @@ def control(action):
 CONFIG = Path.home() / ".config/smartdisplay/config.json"
 UNIT = "smartdisplay-audio.service"
 SOURCE = "smart_display_audio"
-HELP = """smartdisplay blur 60            Blur the stream (0–100, 0 turns it off)
-smartdisplay blur 60 motion     Choose gaussian, motion, radial or box
-smartdisplay pixelate 30        Set pixelation (0–100)
-smartdisplay clear              Turn both effects off
-smartdisplay pin                Pin this monitor or release it
-smartdisplay unpin              Follow the pointer
-smartdisplay pin-status         Show the pinned monitor
-smartdisplay audio on|off       Show or remove Smart Display Audio
-smartdisplay audio 80           Set the audio volume (0–100)
-smartdisplay audio apply        Reload audio settings
-smartdisplay config             Show the settings file"""
+HELP = """smartdisplay blur 50              Set blur from 0 to 100
+smartdisplay blur 50 gaussian     Set Gaussian blur from 0 to 100
+smartdisplay blur 50 motion       Set motion blur from 0 to 100
+smartdisplay blur 50 radial       Set radial blur from 0 to 100
+smartdisplay blur 50 box          Set box blur from 0 to 100
+smartdisplay pixelate 50          Set pixelation from 0 to 100
+smartdisplay clear                Clear effects
+smartdisplay pin                  Pin the monitor under the pointer or release it
+smartdisplay unpin                Follow the pointer again
+smartdisplay pin-status           Show the pinned monitor or auto
+smartdisplay audio on             Enable Smart Display Audio
+smartdisplay audio off            Disable Smart Display Audio
+smartdisplay audio 50             Set volume from 0 to 100
+smartdisplay audio apply          Reload audio settings
+smartdisplay config               Show the config file path
+smartdisplay -h                   Show this help
+smartdisplay --help               Show this help
+smartdisplay help                 Show this help"""
 
 
 def percent(value):

@@ -44,7 +44,6 @@ def control(action):
 
 
 CONFIG = Path.home() / ".config/smartdisplay/config.json"
-UNIT = "smartdisplay-audio.service"
 SOURCE = "smart_display_audio"
 HELP = """smartdisplay blur 50              Set blur from 0 to 100
 smartdisplay blur 50 [gaussian|motion|radial|box]  Choose one blur effect
@@ -56,11 +55,8 @@ smartdisplay pin-status           Show the pinned monitor or auto
 smartdisplay audio on             Enable Smart Display Audio
 smartdisplay audio off            Disable Smart Display Audio
 smartdisplay audio 50             Set volume from 0 to 100
-smartdisplay audio apply          Reload audio settings
 smartdisplay config               Show the config file path
-smartdisplay -h                   Show this help
-smartdisplay --help               Show this help
-smartdisplay help                 Show this help"""
+smartdisplay [-h|--help|help]     Show this help"""
 
 
 def percent(value):
@@ -103,7 +99,7 @@ def update(args):
             audio = data.setdefault("audio", {})
             if args[1] in ("on", "off"):
                 audio["enabled"] = args[1] == "on"
-            elif args[1] != "apply":
+            else:
                 audio["volume"] = percent(args[1])
         else:
             effects = data.setdefault("effects", {})
@@ -119,30 +115,11 @@ def update(args):
                 effects["pixelate"] = percent(args[1])
             else:
                 raise ValueError("try smartdisplay help")
-        if args != ["audio", "apply"]:
-            write_config(data)
-    if args[0] == "audio":
-        if args[1].isdigit() and audio.get("enabled", True):
-            subprocess.run(["pactl", "set-source-volume", SOURCE, f"{audio['volume']}%"], check=True)
-        elif not args[1].isdigit():
-            subprocess.run(["systemctl", "--user", "restart", UNIT], check=True)
+        write_config(data)
 
 
-def audio_service(volume_only):
-    import time
-    audio = read_config().get("audio", {})
-    if not audio.get("enabled", True):
-        return
-    volume = percent(audio.get("volume", 100))
-    if volume_only:
-        for _ in range(50):
-            if subprocess.run(["pactl", "set-source-volume", SOURCE, f"{volume}%"],
-                              stderr=subprocess.DEVNULL).returncode == 0:
-                return
-            time.sleep(.1)
-        raise ValueError("audio source unavailable")
+def loopback_args(output, delay):
     capture = {"stream.capture.sink": True}
-    output = audio.get("output", "default")
     if output != "default":
         sinks = subprocess.check_output(["pactl", "list", "short", "sinks"], text=True)
         if output not in [line.split("\t")[1] for line in sinks.splitlines()]:
@@ -150,9 +127,46 @@ def audio_service(volume_only):
         capture.update({"target.object": output, "node.dont-fallback": True})
     source = {"media.class": "Audio/Source", "node.name": SOURCE,
               "node.description": "Smart Display Audio", "priority.session": 1}
-    delay = max(0, min(2000, int(audio.get("delayMs", 0)))) / 1000
-    os.execlp("pw-loopback", "pw-loopback", "-n", "smartdisplay", "-d", str(delay),
-              "-i", json.dumps(capture), "-o", json.dumps(source))
+    return ["pw-loopback", "-n", "smartdisplay", "-d", str(delay / 1000),
+            "-i", json.dumps(capture), "-o", json.dumps(source)]
+
+
+def audio_service():
+    import time
+    process = route = volume = stamp = None
+    while True:
+        try:
+            if process and process.poll() is not None:
+                raise SystemExit("pw-loopback exited")
+            stat = CONFIG.stat()
+            current = stat.st_ino, stat.st_mtime_ns
+            if current != stamp:
+                audio = read_config().get("audio", {})
+                if not isinstance(audio, dict) or not isinstance(audio.get("enabled", True), bool):
+                    raise ValueError("invalid audio settings")
+                desired = None
+                if audio.get("enabled", True):
+                    desired = (audio.get("output", "default"),
+                               max(0, min(2000, int(audio.get("delayMs", 0)))))
+                    level = percent(audio.get("volume", 100))
+                if route != desired:
+                    command = loopback_args(*desired) if desired else None
+                    if process:
+                        process.terminate()
+                        process.wait(timeout=2)
+                    process = subprocess.Popen(command) if command else None
+                    route, volume = desired, None
+                if process and volume != level:
+                    if subprocess.run(["pactl", "set-source-volume", SOURCE, f"{level}%"],
+                                      stderr=subprocess.DEVNULL).returncode:
+                        time.sleep(.1)
+                        continue
+                    volume = level
+                stamp = current
+        except (OSError, ValueError, TypeError, subprocess.CalledProcessError):
+            # Keep the last working route during incomplete editor writes.
+            time.sleep(.4)
+        time.sleep(.1)
 
 
 def main(args):
@@ -162,8 +176,8 @@ def main(args):
         print(CONFIG)
     elif len(args) == 1 and args[0] in ("pin", "unpin", "pin-status"):
         print(control(args[0]))
-    elif args in (["_audio"], ["_volume"]):
-        audio_service(args == ["_volume"])
+    elif args == ["_audio"]:
+        audio_service()
     else:
         update(args)
         if sys.stdout.isatty() and args != ["_init"]:

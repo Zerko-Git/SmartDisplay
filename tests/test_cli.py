@@ -90,3 +90,12 @@ esac
         finally:
             os.close(slave)
             os.close(master)
+
+    def test_audio_and_help(self):
+        import json
+        self.assertEqual(self.cli("-h"), self.cli("--help"))
+        self.assertEqual(self.cli("help").count("Show this help"), 1)
+        path = Path(self.cli("config"))
+        for arg in ("off", "55", "on"):
+            self.cli("audio", arg)
+        self.assertEqual(json.loads(path.read_text())["audio"], {"enabled": True, "volume": 55})

@@ -5,7 +5,6 @@ Wants=pipewire.service pipewire-pulse.service
 
 [Service]
 ExecStart=%h/.local/bin/smartdisplay _audio
-ExecStartPost=%h/.local/bin/smartdisplay _volume
 Restart=on-failure
 RestartSec=5
 

@@ -30,11 +30,8 @@ To update, run `git pull --ff-only && ./setup.sh` inside the project folder.
 | `smartdisplay audio on` | Enable Smart Display Audio |
 | `smartdisplay audio off` | Disable Smart Display Audio |
 | `smartdisplay audio 50` | Set volume from 0 to 100 |
-| `smartdisplay audio apply` | Reload audio settings |
 | `smartdisplay config` | Show the config file path |
-| `smartdisplay -h` | Show this help |
-| `smartdisplay --help` | Show this help |
-| `smartdisplay help` | Show this help |
+| `smartdisplay -h`, `--help`, `help` | Show this help |
 
 No keys are bound by the installer. Selection is shared by streams in your session and resets when the runtime directory is cleared.
 
@@ -78,7 +75,7 @@ Edit `~/.config/smartdisplay/config.json`. The installer preserves existing sett
 | smartDuration, smartDelay | Transition length and switching delay in milliseconds, 0–1000 |
 | smartCursor | Include the cursor when requested by the client |
 
-Under `audio`, set `enabled`, `volume` (0–100), `delayMs` (0–2000) and `output` (use `default` or a sink name from `pactl list short sinks`). Run `smartdisplay audio apply` after editing audio settings. This recreates the input, so you may need to select it again.
+Under `audio`, set `enabled`, `volume` (0–100), `delayMs` (0–2000) and `output` (use `default` or a sink name from `pactl list short sinks`). Audio settings take effect automatically when saved. Volume changes keep the input connected. Changing the output or delay recreates the input, so some apps may need you to select it again.
 
 Lines starting with `#` in `onStart` are disabled. Remove the `#` inside the quotes to enable an example. Add it back to disable the command again.
 

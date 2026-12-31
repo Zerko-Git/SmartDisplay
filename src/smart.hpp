@@ -1,6 +1,5 @@
 #pragma once
 #include <filesystem>
-#include "settings.hpp"
 #include <string>
 #include <unistd.h>
 
@@ -10,10 +9,5 @@ static std::string smartPath(const char *file) {
 }
 
 static bool smartAllowed() {
-  const auto path =
-      std::string(getenv("HOME")) + "/.config/smartdisplay/config";
-  Settings config;
-  if (!config.load(path))
-    return access(path.c_str(), F_OK) != 0;
-  return config.enabled() && access(smartPath("smart-stream").c_str(), X_OK) == 0;
+  return access(smartPath("smart-stream").c_str(), X_OK) == 0;
 }

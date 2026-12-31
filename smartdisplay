@@ -44,6 +44,7 @@ def control(action):
 
 
 CONFIG = Path.home() / ".config/smartdisplay/config"
+STATE = Path.home() / ".local/state/smartdisplay/controls"
 SOURCE = "smart_display_audio"
 HELP = """smartdisplay blur 50              Set blur from 0 to 100
 smartdisplay blur 50 [gaussian|motion|radial|box]  Choose one blur effect
@@ -81,7 +82,7 @@ def entries(lines):
 
 def read_config():
     audio = {}
-    for _, section, key, value in entries(CONFIG.read_text().splitlines()):
+    for _, section, key, value in entries(STATE.read_text().splitlines()):
         if section == "audio" and key:
             if key == "enabled":
                 if value not in ("0", "1", "true", "false"):
@@ -112,47 +113,76 @@ def set_value(lines, section, key, value):
         lines.extend([f"[{section}]", text])
 
 
-def initial_lines():
+def save_lines(path, lines):
+    with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as tmp:
+        tmp.write("\n".join(lines) + "\n")
+    os.replace(tmp.name, path)
+
+
+def initialize():
+    old = {}
+    commands = None
+    if CONFIG.exists():
+        text = CONFIG.read_text()
+        if "[display]" not in text.splitlines():
+            if not STATE.exists():
+                save_lines(STATE, [])
+            return
+        backup = CONFIG.with_suffix(".before-quality")
+        if not backup.exists():
+            backup.write_text(text)
+        for _, group, key, value in entries(text.splitlines()):
+            if key:
+                old.setdefault(group, {})[key] = value
+        if "[commands]" in text.splitlines():
+            commands = text.splitlines()[text.splitlines().index("[commands]")+1:]
+    elif CONFIG.with_suffix(".json").exists():
+        old = json.loads(CONFIG.with_suffix(".json").read_text())
+        if old.get("onStart"):
+            commands = []
+            for line in old["onStart"]:
+                if not isinstance(line, str) or not line.strip():
+                    continue
+                if line.strip().startswith("#"):
+                    commands.extend("; " + part for part in line.splitlines())
+                elif len(line.splitlines()) == 1:
+                    commands.append("exec = " + line)
+                else:
+                    import base64
+                    encoded = base64.b64encode(line.encode()).decode()
+                    commands.append(f"printf %s {encoded} | base64 -d | /bin/sh")
     lines = Path(__file__).with_name("config.example").read_text().splitlines()
-    legacy = CONFIG.with_suffix(".json")
-    if not legacy.exists():
-        return lines
-    old = json.loads(legacy.read_text())
+    display = old.get("display", {})
     for _, section, key, _ in list(entries(lines)):
-        if not key:
-            continue
-        group = old.get(section, {})
-        name = "delayMs" if key == "delay_ms" else key
-        value = group.get(name, group.get("smart" + name.capitalize()))
-        if value is not None:
-            set_value(lines, section, key, value)
-    if old.get("onStart"):
-        lines = lines[:lines.index("[commands]") + 2]
-        for cmd in old["onStart"]:
-            if not isinstance(cmd, str) or not cmd.strip():
-                continue
-            cmd = cmd.strip()
-            if cmd.startswith("#"):
-                lines.extend("; " + line for line in cmd[1:].strip().splitlines())
-                continue
-            if len(cmd.splitlines()) != 1:
-                import base64
-                encoded = base64.b64encode(cmd.encode()).decode()
-                cmd = f"printf %s {encoded} | base64 -d | /bin/sh"
-            lines.append("exec = " + cmd)
-    return lines
+        if key:
+            value = display.get(key, display.get("smart" + key.capitalize()))
+            if value is not None:
+                if key in ("animate", "crop"):
+                    value = "true" if str(value).lower() in ("1", "true") else "false"
+                set_value(lines, section, key, value)
+    if commands is not None:
+        lines = lines[:lines.index("[commands]")+1] + commands
+    if not STATE.exists():
+        controls = []
+        for section, keys in (("effects", ("blur", "style", "pixelate")),
+                              ("audio", ("enabled", "volume"))):
+            for key in keys:
+                if key in old.get(section, {}):
+                    set_value(controls, section, key, old[section][key])
+        save_lines(STATE, controls)
+    save_lines(CONFIG, lines)
 
 
 def update(args):
     CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    STATE.parent.mkdir(parents=True, exist_ok=True)
     with CONFIG.with_suffix(".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        if args == ["_init"] and CONFIG.exists():
-            return
-        lines = CONFIG.read_text().splitlines() if CONFIG.exists() else []
         if args == ["_init"]:
-            lines = initial_lines()
-        elif args[0] == "audio" and len(args) == 2:
+            initialize()
+            return
+        lines = STATE.read_text().splitlines() if STATE.exists() else []
+        if args[0] == "audio" and len(args) == 2:
             if args[1] in ("on", "off"):
                 set_value(lines, "audio", "enabled", args[1] == "on")
             else:
@@ -173,21 +203,14 @@ def update(args):
                 raise ValueError("try smartdisplay help")
             for key, value in effects.items():
                 set_value(lines, "effects", key, value)
-        with tempfile.NamedTemporaryFile("w", dir=CONFIG.parent, delete=False) as tmp:
-            tmp.write("\n".join(lines) + "\n")
-        os.replace(tmp.name, CONFIG)
+        save_lines(STATE, lines)
 
 
-def loopback_args(output, delay):
+def loopback_args():
     capture = {"stream.capture.sink": True}
-    if output != "default":
-        sinks = subprocess.check_output(["pactl", "list", "short", "sinks"], text=True)
-        if output not in [line.split("\t")[1] for line in sinks.splitlines()]:
-            raise ValueError("unknown audio output")
-        capture.update({"target.object": output, "node.dont-fallback": True})
     source = {"media.class": "Audio/Source", "node.name": SOURCE,
               "node.description": "Smart Display Audio", "priority.session": 1}
-    return ["pw-loopback", "-n", "smartdisplay", "-d", str(delay / 1000),
+    return ["pw-loopback", "-n", "smartdisplay",
             "-i", json.dumps(capture), "-o", json.dumps(source)]
 
 
@@ -198,7 +221,7 @@ def audio_service():
         try:
             if process and process.poll() is not None:
                 raise SystemExit("pw-loopback exited")
-            stat = CONFIG.stat()
+            stat = STATE.stat()
             current = stat.st_ino, stat.st_mtime_ns
             if current != stamp:
                 audio = read_config().get("audio", {})
@@ -206,11 +229,10 @@ def audio_service():
                     raise ValueError("invalid audio settings")
                 desired = None
                 if audio.get("enabled", True):
-                    desired = (audio.get("output", "default"),
-                               max(0, min(2000, int(audio.get("delay_ms", 0)))))
+                    desired = True
                     level = percent(audio.get("volume", 100))
                 if route != desired:
-                    command = loopback_args(*desired) if desired else None
+                    command = loopback_args() if desired else None
                     if process:
                         process.terminate()
                         process.wait(timeout=2)

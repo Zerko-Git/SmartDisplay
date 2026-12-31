@@ -34,8 +34,4 @@ struct Settings {
     }
     return !file.bad();
   }
-  bool enabled() {
-    auto v = values["display"]["enabled"];
-    return v.empty() || v=="1" || v=="true";
-  }
 };

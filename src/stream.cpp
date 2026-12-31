@@ -71,7 +71,8 @@ public:
                  qEnvironmentVariable("HYPRLAND_INSTANCE_SIGNATURE") +
                  "/.socket.sock";
   QString settings = QDir::homePath() + "/.config/smartdisplay/config";
-  QDateTime modified;
+  QDateTime modified, controlsModified;
+  QString controls = QDir::homePath() + "/.local/state/smartdisplay/controls";
   QChronoTimer tick;
   QTimer pollCursor, config;
   QByteArray pixels, commands;
@@ -89,6 +90,9 @@ public:
       const QString command = item.toString().trimmed();
       if (command.isEmpty() || command.startsWith('#')) continue;
       QProcess proc;
+      auto env = QProcessEnvironment::systemEnvironment();
+      env.insert("PATH", QDir::homePath() + "/.local/bin:" + env.value("PATH"));
+      proc.setProcessEnvironment(env);
       proc.setProgram("/bin/sh");
       proc.setArguments({"-c", command});
       proc.setStandardInputFile(QProcess::nullDevice());
@@ -101,13 +105,16 @@ public:
   }
   void readSettings(bool initial = false) {
     const auto date = QFileInfo(settings).lastModified();
-    if (!initial && date == modified)
+    const auto changed = QFileInfo(controls).lastModified();
+    if (!initial && date == modified && changed == controlsModified)
       return;
     Settings cfg;
     if (!cfg.load(settings.toStdString())) return;
     modified = date;
-    if (!cfg.enabled()) exit(0);
-    auto &s = cfg.values["display"];
+    Settings state;
+    state.load(controls.toStdString());
+    controlsModified = changed;
+    auto &s = cfg.values["quality"];
     auto number = [](const std::string &value, int fallback = 0) {
       bool ok;
       int n = QString::fromStdString(value).toInt(&ok);
@@ -133,17 +140,18 @@ public:
       fps = std::clamp(number(s["fps"], 60), 15, 120);
     }
     crop = flag(s["crop"], false);
-    auto &effects = cfg.values["effects"];
+    auto &effects = state.values["effects"];
     gl.blur = std::clamp(number(effects["blur"]), 0, 100);
     gl.pixelate = std::clamp(number(effects["pixelate"]), 0, 100);
     gl.style = std::max(0, int(QStringList{"gaussian","motion","radial","box"}
                                   .indexOf(QString::fromStdString(effects["style"]))));
-    const auto mode = QString::fromStdString(s["transition"]);
+    auto &animation = cfg.values["animation"];
+    const auto mode = QString::fromStdString(animation["transition"]);
     gl.transition = std::max(0, int(QStringList{"slide","fade","wipe"}.indexOf(mode)));
-    animate = flag(s["animate"], true) && mode != "none";
-    duration = std::clamp(number(s["duration"], 250), 0, 1000);
-    delay = std::clamp(number(s["delay"], 0), 0, 1000);
-    mouse = embed && flag(s["cursor"], true);
+    animate = flag(animation["animate"], true) && mode != "none";
+    duration = std::clamp(number(animation["duration"], 250), 0, 1000);
+    delay = std::clamp(number(animation["delay"], 0), 0, 1000);
+    mouse = embed;
     if (!initial) {
       cancel();
       refresh = true;

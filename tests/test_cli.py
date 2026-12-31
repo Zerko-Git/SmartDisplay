@@ -57,23 +57,25 @@ esac
         path = Path(self.cli("config"))
         original = path.read_text() + "echo 'a=b; c'\n; echo disabled\n"
         path.write_text(original)
+        state = Path(self.env["HOME"]) / ".local/state/smartdisplay/controls"
         for style in ("gaussian", "motion", "box", "radial"):
             self.cli("blur", "100", style)
             self.cli("pixelate", "35")
-            self.assertIn("style = " + style, path.read_text())
-            self.assertIn("blur = 100", path.read_text())
+            self.assertIn("style = " + style, state.read_text())
+            self.assertIn("blur = 100", state.read_text())
         self.cli("blur", "0")
-        self.assertIn("pixelate = 35", path.read_text())
+        self.assertIn("pixelate = 35", state.read_text())
         self.cli("clear")
         for args in [("blur","101"), ("blur","-1"), ("blur","20","bad"), ("pixelate","x")]:
             with self.assertRaises(subprocess.CalledProcessError):
                 self.cli(*args)
-        self.assertEqual(path.read_text(), original.replace("style = gaussian","style = radial"))
+        self.assertEqual(path.read_text(), original)
 
     def test_audio_and_help(self):
         self.assertEqual(self.cli("-h"), self.cli("--help"))
         self.assertEqual(self.cli("help").count("Show this help"), 1)
         path = Path(self.cli("config"))
+        path = Path(self.env["HOME"]) / ".local/state/smartdisplay/controls"
         for arg in ("off", "55", "on"):
             self.cli("audio", arg)
         self.assertIn("enabled = 1", path.read_text())
@@ -88,7 +90,7 @@ esac
         path.with_suffix(".json").write_text(json.dumps(old))
         self.cli("_init")
         self.cli("_init")
-        for line in ["enabled = 0","duration = 200","fps = 30","delay_ms = 80",
-                     "exec = echo hello","; disabled"]:
+        for line in ["animate = true","duration = 200","fps = 30","crop = false",
+                     "exec = echo hello","; # disabled"]:
             self.assertIn(line, path.read_text().splitlines())
         self.assertEqual(json.loads(path.with_suffix(".json").read_text()), old)

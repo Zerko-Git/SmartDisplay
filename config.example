@@ -1,31 +1,18 @@
-[display]
-enabled = 1
+[quality]
 size = 1920x1080
 fps = 60
-crop = 0
-cursor = 1
-animate = 1
+crop = false
+
+[animation]
+animate = true
 ; slide, fade, wipe, none
 transition = slide
 ; Times in milliseconds
 duration = 250
 delay = 0
 
-[effects]
-; Strength from 0 to 100
-blur = 0
-; gaussian, motion, radial, box
-style = gaussian
-pixelate = 0
-
-[audio]
-enabled = 1
-output = default
-volume = 100
-delay_ms = 0
-
 [commands]
 ; Run once when sharing starts
-; notify-send 'Screen sharing started'
-; playerctl pause
-; sleep 5 && notify-send 'Your screen is visible'
+; smartdisplay blur 50 gaussian
+; smartdisplay pixelate 25
+; smartdisplay audio 80

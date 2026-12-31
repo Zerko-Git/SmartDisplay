@@ -33,9 +33,22 @@ For desktop sound, select **Smart Display Audio** as a separate audio input. It 
 
 ## Settings
 
-Edit [config.json](config.example.json) at `~/.config/smartdisplay/config.json` to change resolution, FPS, transitions, effects and audio. Restart the stream after changing resolution or FPS.
+Edit [the config](config.example) at `~/.config/smartdisplay/config` to change resolution, FPS, transitions, effects and audio. Restart the stream after changing resolution or FPS.
 
-Remove the `#` from an `onStart` command to run it whenever sharing starts.
+Use `1` for on and `0` for off. Start a line with `;` to disable it. Under `[commands]`, put one shell command per line. Each runs independently when sharing starts. Only add commands you trust.
+
+```ini
+[effects]
+blur = 30
+style = gaussian
+pixelate = 0
+
+[commands]
+notify-send 'Sharing started'
+; playerctl pause
+```
+
+The installer imports your old JSON settings once and keeps the original file as a backup.
 
 ## Update or uninstall
 

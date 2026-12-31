@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 base="$HOME/.local/lib/smartdisplay"
 cli="$HOME/.local/bin/smartdisplay"
-conf="$HOME/.config/smartdisplay/config.json"
+conf="$HOME/.config/smartdisplay/config"
 unit="$HOME/.config/systemd/user/xdg-desktop-portal-hyprland.service.d/zzz-smartdisplay.conf"
 audio="$HOME/.config/systemd/user/smartdisplay-audio.service"
 if [[ ${1:-} == --uninstall ]]; then

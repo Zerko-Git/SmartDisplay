@@ -1,6 +1,6 @@
 #pragma once
 #include <filesystem>
-#include <json-c/json.h>
+#include "settings.hpp"
 #include <string>
 #include <unistd.h>
 
@@ -11,15 +11,9 @@ static std::string smartPath(const char *file) {
 
 static bool smartAllowed() {
   const auto path =
-      std::string(getenv("HOME")) + "/.config/smartdisplay/config.json";
-  auto *config = json_object_from_file(path.c_str());
-  if (!config)
+      std::string(getenv("HOME")) + "/.config/smartdisplay/config";
+  Settings config;
+  if (!config.load(path))
     return access(path.c_str(), F_OK) != 0;
-  json_object *section = nullptr, *enabled = nullptr;
-  const bool allowed =
-      !(json_object_object_get_ex(config, "display", &section) &&
-        json_object_object_get_ex(section, "enabled", &enabled)) ||
-      json_object_get_boolean(enabled);
-  json_object_put(config);
-  return allowed && access(smartPath("smart-stream").c_str(), X_OK) == 0;
+  return config.enabled() && access(smartPath("smart-stream").c_str(), X_OK) == 0;
 }

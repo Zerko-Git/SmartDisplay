@@ -38,45 +38,6 @@ esac
                 self.cli(*args, x=-601)
         self.assertEqual(self.cli("pin-status"), "auto")
 
-    def test_effects(self):
-        import json
-        self.cli("_init")
-        path = Path(self.cli("config"))
-        settings = json.loads(path.read_text())
-        settings["display"]["duration"] = 200
-        settings["onStart"] = ["echo test"]
-        path.write_text(json.dumps(settings))
-        self.cli("_init")
-        for mode in ("gaussian", "box", "motion", "radial"):
-            self.cli("blur", "100", mode)
-            self.cli("pixelate", "35")
-            self.assertEqual(json.loads(path.read_text())["effects"],
-                             dict(blur=100, pixelate=35, style=mode))
-        self.cli("blur", "0")
-        self.assertEqual(json.loads(path.read_text())["effects"]["pixelate"], 35)
-        self.cli("clear")
-        settings["effects"]["style"] = "radial"
-        self.assertEqual(json.loads(path.read_text()), settings)
-        for args in [("blur","101"), ("blur","-1"), ("blur","20","bad"), ("pixelate","x")]:
-            with self.assertRaises(subprocess.CalledProcessError):
-                self.cli(*args)
-        self.assertEqual(json.loads(path.read_text()), settings)
-
-    def test_examples_and_migration(self):
-        import json
-        self.cli("_init")
-        path = Path(self.cli("config"))
-        settings = json.loads(path.read_text())
-        self.assertTrue(settings["onStart"])
-        self.assertTrue(all(s.startswith("#") for s in settings["onStart"]))
-        settings["display"]["quality"] = "balanced"
-        settings["onStart"] = []
-        path.write_text(json.dumps(settings))
-        self.cli("_init")
-        settings = json.loads(path.read_text())
-        self.assertNotIn("quality", settings["display"])
-        self.assertTrue(all(s.startswith("#") for s in settings["onStart"]))
-
     def test_terminal_return(self):
         import pty
         master, slave = pty.openpty()
@@ -91,31 +52,43 @@ esac
             os.close(slave)
             os.close(master)
 
+    def test_effects(self):
+        self.cli("_init")
+        path = Path(self.cli("config"))
+        original = path.read_text() + "echo 'a=b; c'\n; echo disabled\n"
+        path.write_text(original)
+        for style in ("gaussian", "motion", "box", "radial"):
+            self.cli("blur", "100", style)
+            self.cli("pixelate", "35")
+            self.assertIn("style = " + style, path.read_text())
+            self.assertIn("blur = 100", path.read_text())
+        self.cli("blur", "0")
+        self.assertIn("pixelate = 35", path.read_text())
+        self.cli("clear")
+        for args in [("blur","101"), ("blur","-1"), ("blur","20","bad"), ("pixelate","x")]:
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.cli(*args)
+        self.assertEqual(path.read_text(), original.replace("style = gaussian","style = radial"))
+
     def test_audio_and_help(self):
-        import json
         self.assertEqual(self.cli("-h"), self.cli("--help"))
         self.assertEqual(self.cli("help").count("Show this help"), 1)
         path = Path(self.cli("config"))
         for arg in ("off", "55", "on"):
             self.cli("audio", arg)
-        self.assertEqual(json.loads(path.read_text())["audio"], {"enabled": True, "volume": 55})
+        self.assertIn("enabled = 1", path.read_text())
+        self.assertIn("volume = 55", path.read_text())
 
-    def test_display_migration(self):
+    def test_migration(self):
         import json
-        self.cli("_init")
         path = Path(self.cli("config"))
-        self.assertNotIn("smart", path.read_text().lower())
-        settings = json.loads(path.read_text())
-        settings["display"] = {"smartSize": "1280x720", "smartEnabled": False,
-                               "smartDuration": 200, "smartFps": 60, "fps": 30}
-        settings["onStart"] = ["echo custom"]
-        path.write_text(json.dumps(settings))
+        path.parent.mkdir(parents=True)
+        old = {"display":{"smartEnabled":False,"duration":200,"fps":30},
+               "audio":{"delayMs":80},"onStart":["echo hello", "# disabled"]}
+        path.with_suffix(".json").write_text(json.dumps(old))
         self.cli("_init")
         self.cli("_init")
-        result = json.loads(path.read_text())
-        self.assertEqual(result["onStart"], settings["onStart"])
-        self.assertEqual(result["display"]["fps"], 30)
-        self.assertEqual(result["display"]["duration"], 200)
-        self.assertEqual(result["display"]["size"], "1280x720")
-        self.assertFalse(result["display"]["enabled"])
-        self.assertNotIn("smart", path.read_text().lower())
+        for line in ["enabled = 0","duration = 200","fps = 30","delay_ms = 80",
+                     "exec = echo hello","; disabled"]:
+            self.assertIn(line, path.read_text().splitlines())
+        self.assertEqual(json.loads(path.with_suffix(".json").read_text()), old)

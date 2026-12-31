@@ -1,3 +1,4 @@
+#include "settings.hpp"
 #include <QProcess>
 #include <QJsonArray>
 #include "graphics.hpp"
@@ -69,7 +70,7 @@ public:
   QString hypr = qEnvironmentVariable("XDG_RUNTIME_DIR") + "/hypr/" +
                  qEnvironmentVariable("HYPRLAND_INSTANCE_SIGNATURE") +
                  "/.socket.sock";
-  QString settings = QDir::homePath() + "/.config/smartdisplay/config.json";
+  QString settings = QDir::homePath() + "/.config/smartdisplay/config";
   QDateTime modified;
   QChronoTimer tick;
   QTimer pollCursor, config;
@@ -102,18 +103,21 @@ public:
     const auto date = QFileInfo(settings).lastModified();
     if (!initial && date == modified)
       return;
-    QFile f(settings);
-    if (!f.open(QFile::ReadOnly))
-      return;
-    auto doc = QJsonDocument::fromJson(f.readAll());
-    if (!doc.isObject())
-      return;
+    Settings cfg;
+    if (!cfg.load(settings.toStdString())) return;
     modified = date;
-    auto s = doc.object()["display"].toObject();
-    if (!s["enabled"].toBool(true))
-      exit(0);
+    if (!cfg.enabled()) exit(0);
+    auto &s = cfg.values["display"];
+    auto number = [](const std::string &value, int fallback = 0) {
+      bool ok;
+      int n = QString::fromStdString(value).toInt(&ok);
+      return ok ? n : fallback;
+    };
+    auto flag = [](const std::string &v, bool fallback) {
+      return v.empty() ? fallback : v=="1" || v=="true";
+    };
     if (initial) {
-      QString mode = s["size"].toString("1920x1080");
+      QString mode = QString::fromStdString(s["size"]);
       const auto parts = mode.split('x');
       if (parts.size() == 2) {
         int x = parts[0].toInt(), y = parts[1].toInt();
@@ -124,21 +128,22 @@ public:
         }
       }
       if (!preview)
-        startCommands = doc.object()["onStart"].toArray();
-      fps = std::clamp(s["fps"].toInt(60), 15, 120);
+        for (const auto &cmd : cfg.commands)
+          startCommands.append(QString::fromStdString(cmd));
+      fps = std::clamp(number(s["fps"], 60), 15, 120);
     }
-    crop = s["crop"].toBool(false);
-    const auto effects = doc.object()["effects"].toObject();
-    gl.blur = std::clamp(effects["blur"].toInt(), 0, 100);
-    gl.pixelate = std::clamp(effects["pixelate"].toInt(), 0, 100);
+    crop = flag(s["crop"], false);
+    auto &effects = cfg.values["effects"];
+    gl.blur = std::clamp(number(effects["blur"]), 0, 100);
+    gl.pixelate = std::clamp(number(effects["pixelate"]), 0, 100);
     gl.style = std::max(0, int(QStringList{"gaussian","motion","radial","box"}
-                                  .indexOf(effects["style"].toString())));
-    const auto mode = s["transition"].toString();
+                                  .indexOf(QString::fromStdString(effects["style"]))));
+    const auto mode = QString::fromStdString(s["transition"]);
     gl.transition = std::max(0, int(QStringList{"slide","fade","wipe"}.indexOf(mode)));
-    animate = s["animate"].toBool(true) && mode != "none";
-    duration = std::clamp(s["duration"].toInt(250), 0, 1000);
-    delay = std::clamp(s["delay"].toInt(0), 0, 1000);
-    mouse = embed && s["cursor"].toBool(true);
+    animate = flag(s["animate"], true) && mode != "none";
+    duration = std::clamp(number(s["duration"], 250), 0, 1000);
+    delay = std::clamp(number(s["delay"], 0), 0, 1000);
+    mouse = embed && flag(s["cursor"], true);
     if (!initial) {
       cancel();
       refresh = true;

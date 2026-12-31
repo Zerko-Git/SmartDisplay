@@ -18,7 +18,7 @@ static bool smartAllowed() {
   json_object *section = nullptr, *enabled = nullptr;
   const bool allowed =
       !(json_object_object_get_ex(config, "display", &section) &&
-        json_object_object_get_ex(section, "smartEnabled", &enabled)) ||
+        json_object_object_get_ex(section, "enabled", &enabled)) ||
       json_object_get_boolean(enabled);
   json_object_put(config);
   return allowed && access(smartPath("smart-stream").c_str(), X_OK) == 0;

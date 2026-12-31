@@ -110,10 +110,10 @@ public:
       return;
     modified = date;
     auto s = doc.object()["display"].toObject();
-    if (!s["smartEnabled"].toBool(true))
+    if (!s["enabled"].toBool(true))
       exit(0);
     if (initial) {
-      QString mode = s["smartSize"].toString("1920x1080");
+      QString mode = s["size"].toString("1920x1080");
       const auto parts = mode.split('x');
       if (parts.size() == 2) {
         int x = parts[0].toInt(), y = parts[1].toInt();
@@ -125,9 +125,9 @@ public:
       }
       if (!preview)
         startCommands = doc.object()["onStart"].toArray();
-      fps = std::clamp(s["smartFps"].toInt(60), 15, 120);
+      fps = std::clamp(s["fps"].toInt(60), 15, 120);
     }
-    crop = s["smartCrop"].toBool(false);
+    crop = s["crop"].toBool(false);
     const auto effects = doc.object()["effects"].toObject();
     gl.blur = std::clamp(effects["blur"].toInt(), 0, 100);
     gl.pixelate = std::clamp(effects["pixelate"].toInt(), 0, 100);
@@ -135,10 +135,10 @@ public:
                                   .indexOf(effects["style"].toString())));
     const auto mode = s["transition"].toString();
     gl.transition = std::max(0, int(QStringList{"slide","fade","wipe"}.indexOf(mode)));
-    animate = s["smartAnimate"].toBool(true) && mode != "none";
-    duration = std::clamp(s["smartDuration"].toInt(250), 0, 1000);
-    delay = std::clamp(s["smartDelay"].toInt(0), 0, 1000);
-    mouse = embed && s["smartCursor"].toBool(true);
+    animate = s["animate"].toBool(true) && mode != "none";
+    duration = std::clamp(s["duration"].toInt(250), 0, 1000);
+    delay = std::clamp(s["delay"].toInt(0), 0, 1000);
+    mouse = embed && s["cursor"].toBool(true);
     if (!initial) {
       cancel();
       refresh = true;

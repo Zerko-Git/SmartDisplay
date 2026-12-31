@@ -43,7 +43,7 @@ esac
         self.cli("_init")
         path = Path(self.cli("config"))
         settings = json.loads(path.read_text())
-        settings["display"]["smartDuration"] = 200
+        settings["display"]["duration"] = 200
         settings["onStart"] = ["echo test"]
         path.write_text(json.dumps(settings))
         self.cli("_init")
@@ -99,3 +99,23 @@ esac
         for arg in ("off", "55", "on"):
             self.cli("audio", arg)
         self.assertEqual(json.loads(path.read_text())["audio"], {"enabled": True, "volume": 55})
+
+    def test_display_migration(self):
+        import json
+        self.cli("_init")
+        path = Path(self.cli("config"))
+        self.assertNotIn("smart", path.read_text().lower())
+        settings = json.loads(path.read_text())
+        settings["display"] = {"smartSize": "1280x720", "smartEnabled": False,
+                               "smartDuration": 200, "smartFps": 60, "fps": 30}
+        settings["onStart"] = ["echo custom"]
+        path.write_text(json.dumps(settings))
+        self.cli("_init")
+        self.cli("_init")
+        result = json.loads(path.read_text())
+        self.assertEqual(result["onStart"], settings["onStart"])
+        self.assertEqual(result["display"]["fps"], 30)
+        self.assertEqual(result["display"]["duration"], 200)
+        self.assertEqual(result["display"]["size"], "1280x720")
+        self.assertFalse(result["display"]["enabled"])
+        self.assertNotIn("smart", path.read_text().lower())

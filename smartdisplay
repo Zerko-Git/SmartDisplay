@@ -87,6 +87,13 @@ def update(args):
         if args == ["_init"]:
             data.setdefault("display", {}).pop("quality", None)
             defaults = json.loads((Path(__file__).resolve().parent / "config.example.json").read_text())
+            display = data["display"]
+            for name in defaults["display"]:
+                legacy = "smart" + name.capitalize()
+                if legacy in display:
+                    display.setdefault(name, display.pop(legacy))
+            if data.get("onStart") == ["# notify-send 'SmartDisplay is live'", '# smartdisplay blur 40 gaussian', '# smartdisplay pixelate 25', '# sleep 5 && smartdisplay clear']:
+                data["onStart"] = defaults["onStart"]
             for key, value in defaults.items():
                 if key == "onStart" and data.get(key) == []:
                     data[key] = value

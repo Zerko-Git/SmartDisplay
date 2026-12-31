@@ -33,6 +33,8 @@ Log out and back in once, then choose **SmartDisplay** when sharing your screen.
 
 Edit [the config](config.example) at `~/.config/smartdisplay/config` to change resolution, FPS and transitions. Restart the stream after changing resolution or FPS.
 
+Leave `size` and `fps` commented out to use the quality settings in your streaming app for the broadcast. SmartDisplay supplies a 1920×1080 source at up to 60 FPS by default.
+
 Use `true` for on and `false` for off. Start a line with `;` to disable it. Under `[commands]`, put one shell command per line. Each runs independently when sharing starts. Only add commands you trust.
 
 ```ini

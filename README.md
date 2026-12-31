@@ -1,6 +1,7 @@
 # SmartDisplay
 
-Share the monitor under your cursor on **Hyprland**. Move to another screen and the stream follows. Pin one monitor to keep the others private.
+Share the monitor under cursor. Move to another screen and the stream follows.
+Pin one monitor or use  to keep the others private.
 
 ## Install
 

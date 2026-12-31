@@ -85,12 +85,13 @@ esac
         import json
         path = Path(self.cli("config"))
         path.parent.mkdir(parents=True)
-        old = {"display":{"smartEnabled":False,"duration":200,"fps":30},
+        old = {"display":{"crop":True,"duration":200,"fps":30},
                "audio":{"delayMs":80},"onStart":["echo hello", "# disabled"]}
         path.with_suffix(".json").write_text(json.dumps(old))
         self.cli("_init")
         self.cli("_init")
-        for line in ["animate = true","duration = 200","fps = 30","; crop = false",
+        for line in ["animate = true","duration = 200","fps = 30",
                      "exec = echo hello","; # disabled"]:
             self.assertIn(line, path.read_text().splitlines())
+        self.assertNotIn("crop", path.read_text())
         self.assertEqual(json.loads(path.with_suffix(".json").read_text()), old)

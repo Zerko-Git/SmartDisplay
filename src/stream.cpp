@@ -57,7 +57,7 @@ public:
   unsigned wanted = 0, observed = 0, shown = 0;
   QRect shownRect;
   QPoint cursor;
-  bool cursorKnown = false, preview = false, embed = true, crop = false,
+  bool cursorKnown = false, preview = false, embed = true,
        animate = true, mouse = true, streaming = false, ready = false;
   int width = 1920, height = 1080, fps = 60, duration = 250, delay = 0;
   int cw = 0, ch = 0, stride = 0;
@@ -139,7 +139,6 @@ public:
           startCommands.append(QString::fromStdString(cmd));
       fps = std::clamp(number(s["fps"], 60), 15, 120);
     }
-    crop = flag(s["crop"], false);
     auto &effects = state.values["effects"];
     gl.blur = std::clamp(number(effects["blur"]), 0, 100);
     gl.pixelate = std::clamp(number(effects["pixelate"]), 0, 100);
@@ -300,7 +299,7 @@ public:
         (m.transform & 1) && (cw > ch) != (m.rect.width() > m.rect.height())
             ? m.transform
             : 0;
-    gl.fit(crop, flags & 1, rotation, masked == m.name ? rect : QRectF());
+    gl.fit(flags & 1, rotation, masked == m.name ? rect : QRectF());
     ready = dirty = true;
     render();
   }

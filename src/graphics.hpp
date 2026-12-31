@@ -236,7 +236,7 @@ struct Graphics {
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
                            out, 0);
   }
-  void fit(bool crop, bool inverted, int rotation, QRectF mask) {
+  void fit(bool inverted, int rotation, QRectF mask) {
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, input);
     if (data) {
@@ -255,7 +255,7 @@ struct Graphics {
     glUniform1i(loc("rotation"), rotation);
     double x = double(w) / (rotation ? bh : bw),
            y = double(h) / (rotation ? bw : bh),
-           s = crop ? std::max(x, y) : std::min(x, y);
+           s = std::min(x, y);
     margin = {std::max(0., (1.-s/x)*.5), std::max(0., (1.-s/y)*.5)};
     glUniform2f(loc("oldMargin"), oldMargin.x(), oldMargin.y());
     glUniform2f(loc("extent"), s / x, s / y);

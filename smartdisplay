@@ -156,14 +156,14 @@ def initialize():
     # Activate commented defaults only when importing an explicit setting.
     for i, line in enumerate(lines):
         name = line.removeprefix("; ").partition("=")[0].strip()
-        if name in ("size", "fps", "crop") and (
+        if name in ("size", "fps") and (
                 name in display or "smart" + name.capitalize() in display):
             lines[i] = line.removeprefix("; ")
     for _, section, key, _ in list(entries(lines)):
         if key:
             value = display.get(key, display.get("smart" + key.capitalize()))
             if value is not None:
-                if key in ("animate", "crop"):
+                if key == "animate":
                     value = "true" if str(value).lower() in ("1", "true") else "false"
                 set_value(lines, section, key, value)
     if commands is not None:

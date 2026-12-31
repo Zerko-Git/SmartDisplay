@@ -1,7 +1,6 @@
 # SmartDisplay
 
-Share the monitor under cursor. Move to another screen and the stream follows.
-Pin one monitor or use  to keep the others private.
+Best way to stream! You stream monitor under your cursor but you can toggle make stuff with terminal like blur, change audio, pin monitors and much more!
 
 ## Install
 
@@ -62,4 +61,4 @@ Run these from the SmartDisplay folder
 
 See [third-party licenses](THIRD_PARTY.md).
 
-## It was tested on CachyOS, hyprland 0.57.2
+### It was tested on CachyOS, hyprland 0.57.2

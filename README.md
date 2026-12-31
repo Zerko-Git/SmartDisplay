@@ -61,4 +61,5 @@ Run these from the SmartDisplay folder
 
 See [third-party licenses](THIRD_PARTY.md).
 
-### It was tested on CachyOS, hyprland 0.57.2
+
+### It was tested on CachyOS, hyprland 0.57.2, if you have issues with other distros or environments - let me know!

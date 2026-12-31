@@ -10,9 +10,7 @@ With Git installed, run
 git clone https://github.com/Zerko-Git/SmartDisplay.git && ./SmartDisplay/setup.sh
 ```
 
-On Arch Linux and CachyOS, the installer handles missing dependencies automatically. Log out and back in once, then choose **SmartDisplay** when sharing your screen.
-
-For desktop sound, select **Smart Display Audio** as a separate audio input. It picks up everything you hear, including calls and notifications.
+Log out and back in once, then choose **SmartDisplay** when sharing your screen.
 
 ## Commands
 
@@ -63,15 +61,4 @@ Run these from the SmartDisplay folder
 
 See [third-party licenses](THIRD_PARTY.md).
 
-## Dependencies
-
-On other distributions, install the equivalent packages before running setup.
-
-```text
-gcc pkgconf python tar clang
-pugixml wayland wayland-protocols qt6-base libdrm
-mesa libepoxy util-linux-libs pipewire pipewire-audio
-libpipewire pipewire-pulse wireplumber libpulse hyprlang
-hyprutils hyprtoolkit sdbus-cpp json-c xdg-desktop-portal
-xdg-desktop-portal-hyprland
-```
+## It was tested on CachyOS, hyprland 0.57.2

@@ -36,6 +36,11 @@ Edit [the config](config.example) at `~/.config/smartdisplay/config` to change r
 Use `true` for on and `false` for off. Start a line with `;` to disable it. Under `[commands]`, put one shell command per line. Each runs independently when sharing starts. Only add commands you trust.
 
 ```ini
+[quality]
+; size = 1920x1080
+; fps = 60
+; crop = false
+
 [animation]
 animate = true
 transition = slide

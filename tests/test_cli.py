@@ -90,7 +90,7 @@ esac
         path.with_suffix(".json").write_text(json.dumps(old))
         self.cli("_init")
         self.cli("_init")
-        for line in ["animate = true","duration = 200","fps = 30","crop = false",
+        for line in ["animate = true","duration = 200","fps = 30","; crop = false",
                      "exec = echo hello","; # disabled"]:
             self.assertIn(line, path.read_text().splitlines())
         self.assertEqual(json.loads(path.with_suffix(".json").read_text()), old)

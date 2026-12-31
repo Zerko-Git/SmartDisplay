@@ -153,6 +153,12 @@ def initialize():
                     commands.append(f"printf %s {encoded} | base64 -d | /bin/sh")
     lines = Path(__file__).with_name("config.example").read_text().splitlines()
     display = old.get("display", {})
+    # Activate commented defaults only when importing an explicit setting.
+    for i, line in enumerate(lines):
+        name = line.removeprefix("; ").partition("=")[0].strip()
+        if name in ("size", "fps", "crop") and (
+                name in display or "smart" + name.capitalize() in display):
+            lines[i] = line.removeprefix("; ")
     for _, section, key, _ in list(entries(lines)):
         if key:
             value = display.get(key, display.get("smart" + key.capitalize()))

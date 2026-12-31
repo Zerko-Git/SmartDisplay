@@ -1,7 +1,7 @@
 [quality]
-size = 1920x1080
-fps = 60
-crop = false
+; size = 1920x1080
+; fps = 60
+; crop = false
 
 [animation]
 animate = true

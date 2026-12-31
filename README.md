@@ -21,10 +21,7 @@ To update, run `git pull --ff-only && ./setup.sh` inside the project folder.
 | Command | Result |
 | --- | --- |
 | `smartdisplay blur 50` | Set blur from 0 to 100 |
-| `smartdisplay blur 50 gaussian` | Set Gaussian blur from 0 to 100 |
-| `smartdisplay blur 50 motion` | Set motion blur from 0 to 100 |
-| `smartdisplay blur 50 radial` | Set radial blur from 0 to 100 |
-| `smartdisplay blur 50 box` | Set box blur from 0 to 100 |
+| `smartdisplay blur 50 [gaussian \| motion \| radial \| box]` | Choose one blur effect after the strength |
 | `smartdisplay pixelate 50` | Set pixelation from 0 to 100 |
 | `smartdisplay clear` | Clear effects |
 | `smartdisplay pin` | Pin the monitor under the pointer or release it |

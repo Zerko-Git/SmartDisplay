@@ -1,6 +1,6 @@
 # SmartDisplay
 
-Best way to stream! You stream monitor under your cursor but you can toggle make stuff with terminal like blur, change audio, pin monitors and much more!
+Best way to stream! You stream monitor under your cursor but you can do some stuff with terminal like blur, change audio, pin monitors and much more!
 
 ## Install
 
